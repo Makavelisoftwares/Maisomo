@@ -1,40 +1,42 @@
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import Image from "next/image";
-import { EnrolButton } from "./EnrolButton";
+import { excerpt } from "@/lib/text";
 
-export const CourseCard = ({ course, userId, isEnrolled }) => (
+export const CourseCard = ({ course, lessonCount, percent, completed, actions }) => (
   <Card padding={0}>
     <AspectRatio ratio={16 / 9}>
-      <Image src="/banner.png" alt="" fill sizes="(max-width: 700px) 100vw, 360px" style={{ objectFit: "cover" }} />
+      {/* Lazy loading helps learners on slow connections */}
+      <img
+        src={course.image || "/f2an-logo.png"}
+        alt=""
+        loading="lazy"
+        style={{ width: "100%", height: "100%", objectFit: course.image ? "cover" : "contain" }}
+      />
     </AspectRatio>
     <VStack gap={3} padding={4}>
       <VStack gap={1}>
-        <Heading level={3} maxLines={1}>
+        <Heading level={3} maxLines={2}>
           {course.title}
         </Heading>
         <Text type="supporting" color="secondary">
-          {course.chapterCount} {course.chapterCount === 1 ? "chapter" : "chapters"} · Updated {course.updatedOn}
+          {course.category?.name} · {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"}
         </Text>
       </VStack>
-      <HStack gap={2} vAlign="center">
-        <Avatar name={course.instructorName} src={course.instructorImage || undefined} size="sm" tooltip={false} />
-        <Text type="supporting">{course.instructorName}</Text>
-      </HStack>
       <Text color="secondary" maxLines={3}>
-        {course.summary}
+        {excerpt(course.description)}
       </Text>
-      <HStack gap={2} hAlign="end">
-        {isEnrolled && (
-          <Button label="Open course" variant="primary" href={`/dashboard/enrolled/${course.id}`} />
-        )}
-        <EnrolButton userId={userId} courseId={course.id} isEnrolled={isEnrolled} />
+      {percent !== undefined && (
+        <ProgressBar label={`Progress in ${course.title}`} isLabelHidden value={percent} hasValueLabel />
+      )}
+      <HStack gap={2} hAlign="between" vAlign="center">
+        {completed ? <Badge variant="success" label="Completed" /> : <span />}
+        <HStack gap={2}>{actions}</HStack>
       </HStack>
     </VStack>
   </Card>

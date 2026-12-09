@@ -1,34 +1,46 @@
-// Adds the course categories. Safe to run repeatedly: existing names are skipped.
-// Run with `npm run db:seed`.
+// Adds the course categories and the first system administrator.
+// Safe to run repeatedly. Run with `npm run db:seed`.
 const { PrismaClient } = require("@prisma/client");
+const bcrypt = require("bcrypt");
 
 const prisma = new PrismaClient();
 
 const categories = [
-  "Programming",
-  "Web Development",
-  "Data Science",
-  "Artificial Intelligence",
-  "Design",
-  "Business",
-  "Marketing",
-  "Mathematics",
-  "Science",
-  "Languages",
-  "Personal Development",
+  "Family Health and Wellbeing",
+  "Women's Rights and Gender Justice",
+  "Peace and Inclusive Communities",
+  "Interfaith Collaboration",
+  "Organisational Capacity",
+  "Advocacy",
 ];
 
 async function main() {
-  // Category.name has no unique constraint, so look up by name instead of upserting
-  const existing = await prisma.category.findMany({ select: { name: true } });
-  const names = new Set(existing.map((category) => category.name?.toLowerCase()));
-  const missing = categories.filter((name) => !names.has(name.toLowerCase()));
+  await prisma.category.createMany({ data: categories.map((name) => ({ name })), skipDuplicates: true });
 
-  if (missing.length > 0) {
-    await prisma.category.createMany({ data: missing.map((name) => ({ name })) });
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (await prisma.user.count({ where: { role: "SYSTEM_ADMIN", deactivatedAt: null } })) return;
+
+  if (!email || !password || password.length < 8) {
+    console.log("No administrator yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) and run again.");
+    return;
   }
 
-  console.log(`Categories: ${missing.length} added, ${categories.length - missing.length} already present.`);
+  // An existing account is promoted but keeps its own password
+  await prisma.user.upsert({
+    where: { email },
+    update: { role: "SYSTEM_ADMIN", deactivatedAt: null },
+    create: {
+      email,
+      name: "System Administrator",
+      firstname: "System",
+      lastname: "Administrator",
+      password: await bcrypt.hash(password, 12),
+      role: "SYSTEM_ADMIN",
+    },
+  });
+  console.log(`Administrator ready: ${email}`);
 }
 
 main()

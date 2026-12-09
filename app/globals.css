@@ -6,7 +6,7 @@ body {
   margin: 0;
   background: var(--color-background-body);
   color: var(--color-text-primary);
-  font-family: var(--font-family-body, 'Figtree', system-ui, sans-serif);
+  font-family: var(--font-family-body, system-ui, sans-serif);
 }
 
 /* Rich text editor (Quill) */
@@ -51,4 +51,21 @@ body {
 .video {
   overflow: hidden;
   border-radius: var(--radius-container);
+}
+
+.media {
+  max-width: 100%;
+  border-radius: var(--radius-container);
+}
+audio.media {
+  width: 100%;
+}
+
+/* Keyboard users can jump past the navigation */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+.skip-link:focus {
+  position: static;
 }

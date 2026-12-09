@@ -1,102 +1,94 @@
+import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
+import { flattenLessons, learnerCourses } from "@/lib/courses";
 import { Prisma } from "@/lib/db";
-import { ServerSession } from "@/utils/ServerSession";
-import { EnrolledCourses } from "../_components/EnrolledCourses";
+import { formatDate, plural } from "@/lib/format";
+import { pageUser } from "@/lib/guard";
+import { CourseCard } from "../_components/CourseCard";
 
-async function DasboardPage() {
-  const { user } = await ServerSession();
+export const metadata = { title: "My learning" };
 
-  if (!user) {
-    return redirect("/auth/sign-in");
-  }
-
-  // CHECKING FOR ROLE
-  const User = await Prisma.user.findUnique({
-    where: {
-      email: user?.email,
-    },
+export default async function DashboardPage() {
+  const user = await pageUser();
+  const courses = await learnerCourses(user.id);
+  const announcements = await Prisma.announcement.findMany({
+    where: { OR: [{ courseId: null }, { courseId: { in: courses.map((item) => item.course.id) } }] },
+    include: { course: { select: { title: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 3,
   });
-
-  if (!User) {
-    return redirect("/auth/sign-in");
-  }
-
-  if (User.role == "NONE") {
-    return redirect("/role");
-  }
-
-  const enrollments = await Prisma.enrollment.findMany({
-    where: {
-      studentId: User.id,
-    },
-    include: {
-      course: {
-        include: {
-          instructor: true,
-          chapters: true,
-        },
-      },
-    },
-  });
-
-  if (User.role == "STUDENT") {
-    if (enrollments.length == 0) {
-      return redirect("/dashboard/search");
-    }
-
-    return (
-      <>
-        <PageHeader
-          title="My enrolments"
-          description={`You are enrolled in ${enrollments.length} ${enrollments.length === 1 ? "course" : "courses"}.`}
-        />
-        <EnrolledCourses enrollments={enrollments} userId={User.id} />
-      </>
-    );
-  }
-
-  const own = { instructorId: User.id };
-  const [courses, published, chapters, enrolments] = await Promise.all([
-    Prisma.course.count({ where: own }),
-    Prisma.course.count({ where: { ...own, published: true } }),
-    Prisma.chapter.count({ where: { course: own } }),
-    Prisma.enrollment.count({ where: { course: own } }),
-  ]);
-
-  const stats = [
-    { label: "Your courses", value: courses },
-    { label: "Published", value: published },
-    { label: "Chapters", value: chapters },
-    { label: "Enrolments", value: enrolments },
-  ];
+  const completed = courses.filter((item) => item.enrollment.completedAt).length;
 
   return (
     <>
-      <PageHeader title={`Welcome, ${User.name ?? "instructor"}`} description="An overview of your teaching." />
-      <Grid columns={{ minWidth: 200, max: 4 }} gap={4}>
-        {stats.map((stat) => (
-          <Card key={stat.label}>
-            <VStack gap={1}>
-              <Text type="supporting" color="secondary">
-                {stat.label}
-              </Text>
-              <Text type="display-2" hasTabularNumbers>
-                {stat.value}
-              </Text>
-            </VStack>
-          </Card>
-        ))}
-      </Grid>
-      <Heading level={2}>Enrolled courses</Heading>
-      <EnrolledCourses enrollments={enrollments} userId={User.id} />
+      <PageHeader
+        title={`Welcome, ${user.firstname || user.name || "learner"}`}
+        description={
+          courses.length
+            ? `You are enrolled in ${plural(courses.length, "course")} and have completed ${completed}.`
+            : "Pick a course to start learning."
+        }
+      />
+
+      {announcements.length > 0 && (
+        <VStack gap={2}>
+          <Heading level={2}>Updates</Heading>
+          {announcements.map((item) => (
+            <Card key={item.id}>
+              <VStack gap={1}>
+                <Heading level={3}>{item.title}</Heading>
+                <Text type="supporting" color="secondary">
+                  {item.course?.title ?? "All learners"} · {formatDate(item.createdAt)}
+                </Text>
+                <Text display="block">{item.body}</Text>
+              </VStack>
+            </Card>
+          ))}
+        </VStack>
+      )}
+
+      {courses.length === 0 ? (
+        <EmptyState
+          title="You are not enrolled in any course"
+          description="Browse the catalogue to get started."
+          actions={<Button label="Browse courses" variant="primary" href="/dashboard/catalog" />}
+        />
+      ) : (
+        <Grid columns={{ minWidth: 280, max: 3 }} gap={4}>
+          {courses.map(({ course, enrollment, progress }) => {
+            const lessons = flattenLessons(course);
+            // Resume where the learner stopped
+            const resume = lessons.find((lesson) => lesson.id === enrollment.lastLessonId) ?? lessons[0];
+            return (
+              <CourseCard
+                key={course.id}
+                course={course}
+                lessonCount={lessons.length}
+                percent={progress.percent}
+                completed={Boolean(enrollment.completedAt)}
+                actions={
+                  <>
+                    <Button label="Overview" variant="ghost" href={`/dashboard/courses/${course.id}`} />
+                    {resume && (
+                      <Button
+                        label={enrollment.lastLessonId ? "Resume" : "Start"}
+                        variant="primary"
+                        href={`/dashboard/courses/${course.id}/lessons/${resume.id}`}
+                      />
+                    )}
+                  </>
+                }
+              />
+            );
+          })}
+        </Grid>
+      )}
     </>
   );
 }
-
-export default DasboardPage;

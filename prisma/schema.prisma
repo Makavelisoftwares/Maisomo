@@ -1,5 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Faith to Action Network LMS. Change this file, then create a migration with
+// `npx prisma migrate dev --name <what-changed>`.
 
 generator client {
   provider = "prisma-client-js"
@@ -8,6 +8,68 @@ generator client {
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+enum Role {
+  LEARNER
+  COURSE_ADMIN
+  SYSTEM_ADMIN
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// RESTRICTED courses can only be joined when an administrator enrols the learner
+enum CourseAccess {
+  OPEN
+  RESTRICTED
+}
+
+// PRE: before the course. LESSON: during it. POST: at the end.
+enum QuizKind {
+  PRE
+  LESSON
+  POST
+}
+
+enum QuestionType {
+  SINGLE
+  MULTIPLE
+  TRUE_FALSE
+  SHORT_TEXT
+}
+
+model User {
+  id            String    @id @default(uuid())
+  firstname     String?
+  lastname      String?
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?   @db.Text
+  password      String?
+  role          Role      @default(LEARNER)
+  country       String?
+  organisation  String?
+
+  consentAt     DateTime?
+  deactivatedAt DateTime?
+  deletedAt     DateTime?
+  lastActiveAt  DateTime?
+  // Raised to sign out every existing session of this user
+  sessionVersion Int      @default(0)
+  createdAt     DateTime  @default(now())
+
+  accounts      Account[]
+  resetTokens   PasswordResetToken[]
+  courses       Course[]
+  enrollments   Enrollment[]
+  certificates  Certificate[]
+  announcements Announcement[]
+  activity      ActivityEvent[]
 }
 
 model Account {
@@ -29,101 +91,228 @@ model Account {
   @@unique([provider, providerAccountId])
 }
 
-model Session {
-  id           String   @id @default(uuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-enum Role {
-  STUDENT
-  INSTRUCTOR
-  ADMINISTRATOR
-  NONE
-}
-
-model User {
-  id            String    @id @default(uuid())
-  firstname     String?
-  lastname      String?
-  password      String?
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime?
-  image         String?
-
-  role Role @default(NONE)
-
-  courses  Course[]
-  accounts Account[]
-  sessions Session[]
-  enrollments Enrollment[]
-}
-
-model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-
-  @@unique([identifier, token])
-}
-
-model Course {
-  id          String  @id @default(uuid())
-  title       String?
-  description String? @db.Text
-  image       String? @db.Text
-
-  published Boolean @default(false)
-
-  category   Category @relation(fields: [categoryId], references: [id])
-  categoryId String
-
-  instructor   User   @relation(fields: [instructorId], references: [id])
-  instructorId String
-
-  chapters Chapter[]
-  enrollments Enrollment[]
-
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
 
-model Enrollment {
-  id String @id @default(uuid())
-
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  studentId String
-
-  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)  
-  courseId String
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Category {
-  id   String  @id @default(uuid())
-  name String?
-
+  id      String   @id @default(uuid())
+  name    String   @unique
   courses Course[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
 
-model Chapter {
-  id      String  @id @default(uuid())
-  title   String?
-  content String  @db.Text
-  video   String? @db.Text
-  link    String?
+model Course {
+  id                 String       @id @default(uuid())
+  title              String
+  description        String       @db.Text
+  image              String?      @db.Text
+  status             CourseStatus @default(DRAFT)
+  access             CourseAccess @default(OPEN)
+  certificateEnabled Boolean      @default(true)
+  categoryId         String
+  ownerId            String
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
-  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  category      Category       @relation(fields: [categoryId], references: [id])
+  owner         User           @relation(fields: [ownerId], references: [id])
+  modules       Module[]
+  quizzes       Quiz[]
+  enrollments   Enrollment[]
+  certificates  Certificate[]
+  announcements Announcement[]
+}
+
+model Module {
+  id       String  @id @default(uuid())
   courseId String
+  title    String
+  position Int
+  course   Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  topics   Topic[]
+}
 
+model Topic {
+  id       String   @id @default(uuid())
+  moduleId String
+  title    String
+  position Int
+  module   Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  lessons  Lesson[]
+}
+
+model Lesson {
+  id       String  @id @default(uuid())
+  topicId  String
+  title    String
+  content  String  @db.MediumText
+  videoUrl String? @db.Text
+  position Int
+
+  topic     Topic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  resources Resource[]
+  progress  LessonProgress[]
+  quizzes   Quiz[]
+}
+
+model Resource {
+  id       String @id @default(uuid())
+  lessonId String
+  name     String
+  url      String @db.Text
+  key      String
+  mimeType String
+  size     Int
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
+
+model Enrollment {
+  id             String    @id @default(uuid())
+  userId         String
+  courseId       String
+  lastLessonId   String?
+  lastAccessedAt DateTime?
+  completedAt    DateTime?
+  // Withdrawing keeps the record, so progress and quiz attempts are not reset
+  withdrawnAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+  attempts QuizAttempt[]
+
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id           String     @id @default(uuid())
+  enrollmentId String
+  lessonId     String
+  completedAt  DateTime   @default(now())
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+}
+
+model Quiz {
+  id           String   @id @default(uuid())
+  courseId     String
+  lessonId     String?
+  title        String
+  instructions String?  @db.Text
+  kind         QuizKind @default(LESSON)
+  passMark     Int      @default(70)
+  // 0 means unlimited
+  maxAttempts  Int      @default(0)
+  isRequired   Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson    Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model Question {
+  id       String       @id @default(uuid())
+  quizId   String
+  type     QuestionType
+  prompt   String       @db.Text
+  points   Int          @default(1)
+  position Int
+  quiz     Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options  Option[]
+}
+
+// For SHORT_TEXT questions the options are the accepted answers
+model Option {
+  id         String   @id @default(uuid())
+  questionId String
+  text       String   @db.Text
+  isCorrect  Boolean  @default(false)
+  position   Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model QuizAttempt {
+  id           String     @id @default(uuid())
+  quizId       String
+  enrollmentId String
+  score        Int
+  passed       Boolean
+  answers      Json
+  createdAt    DateTime   @default(now())
+  quiz         Quiz       @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+}
+
+// Name and title are copied so a certificate stays verifiable if the course changes
+model Certificate {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  userId        String?
+  courseId      String?
+  learnerName   String
+  courseTitle   String
+  issuedAt      DateTime  @default(now())
+  revokedAt     DateTime?
+  revokedReason String?
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  course        Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, courseId])
+}
+
+// A single row with id 1
+model CertificateTemplate {
+  id             Int     @id @default(1)
+  heading        String  @default("Certificate of Completion")
+  body           String  @default("has successfully completed the course") @db.Text
+  signatoryName  String  @default("")
+  signatoryTitle String  @default("")
+  signatureUrl   String? @db.Text
+}
+
+model Announcement {
+  id        String   @id @default(uuid())
+  // null means every registered user
+  courseId  String?
+  authorId  String?
+  title     String
+  body      String   @db.Text
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+}
+
+model EmailLog {
+  id        String   @id @default(uuid())
+  to        String
+  type      String
+  subject   String
+  status    String
+  error     String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ActivityEvent {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  courseId  String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId])
 }
