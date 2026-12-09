@@ -1,11 +1,14 @@
+import { PageHeader } from "@/components/PageHeader";
 import { CourseForm } from "../_components/CourseForm";
 
-function CreateCoursesPage() {
+export default function CreateCoursesPage() {
   return (
-    <div>
+    <>
+      <PageHeader
+        title="Create a course"
+        description="Fill in the required fields. You can add chapters next."
+      />
       <CourseForm />
-    </div>
+    </>
   );
 }
-
-export default CreateCoursesPage;

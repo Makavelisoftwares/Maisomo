@@ -1,161 +1,106 @@
 "use client";
 
-import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import * as z from "zod";
-
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
-import { Editor } from "@/components/Editor";
-import useFetch from "@/utils/useFetch";
-import { useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useToast } from "@astryxdesign/core/Toast";
+import { VStack } from "@astryxdesign/core/VStack";
 import axios from "axios";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { Controller, useForm } from "react-hook-form";
+import * as z from "zod";
+import { EditorField } from "@/components/EditorField";
+import useFetch from "@/utils/useFetch";
 
 const FormSchema = z.object({
   title: z
-    .string({ required_error: "Enter a course title" })
+    .string({ error: "Enter a course title" })
     .min(4, { message: "Title should be atleast 4 characters" }),
 
-  category: z.string({ required_error: "Select course category" }),
+  category: z.string({ error: "Select course category" }),
 
   description: z
-    .string({ required_error: "Enter a course description" })
+    .string({ error: "Enter a course description" })
     .min(120, { message: "Description should be atleast 120 characters" }),
 });
 
+const status = (error) => (error ? { type: "error", message: error.message } : undefined);
+
 export const CourseForm = () => {
-  const [issubmitting, setissubmitting] = useState(false);
   const { data: categories } = useFetch("/api/category");
-  const router=useRouter()
+  const router = useRouter();
+  const toast = useToast();
 
   const form = useForm({
     resolver: zodResolver(FormSchema),
+    defaultValues: { title: "" },
   });
+  const { isSubmitting, errors } = form.formState;
 
   async function onSubmit(data) {
     try {
-      setissubmitting(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      const response = await axios.post("/api/course", {
-        category: data?.category,
-        title: data?.title,
-        description: data?.description,
-      });
-
-      console.log(response?.data);
-
-      toast.message(`${response?.data?.title} successfully created`)
-      router.push(`/dashboard/new/${response?.data?.id}`)
-
+      const response = await axios.post("/api/course", data);
+      toast({ body: `${response.data.title} successfully created` });
+      router.push(`/dashboard/new/${response.data.id}`);
     } catch (error) {
       console.log(error);
-    } finally {
-      setissubmitting(false);
+      toast({ body: "Could not create the course", type: "error" });
     }
   }
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="w-2/3 space-y-6">
-        <div>
-          <FormField
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <VStack gap={4} maxWidth={720}>
+        <FormLayout>
+          <Controller
             control={form.control}
             name="title"
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>Course Title</FormLabel>
-
-                <FormControl>
-                  <Input placeholder="title" {...field} />
-                </FormControl>
-
-                <FormMessage />
-              </FormItem>
+              <TextInput
+                label="Course title"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                isDisabled={isSubmitting}
+                status={status(errors.title)}
+              />
             )}
           />
-
-          <FormField
+          <Controller
             control={form.control}
             name="category"
             render={({ field }) => (
-              <FormItem className="mt-4">
-                <FormLabel>Category</FormLabel>
-                <Select
-                  onValueChange={field.onChange}
-                  defaultValue={field.value}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a verified category to display" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {categories?.map((category, index) => (
-                      <SelectItem key={index} value={category?.id}>
-                        {category?.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <FormMessage />
-              </FormItem>
+              <Selector
+                label="Category"
+                placeholder="Select a category"
+                emptyText="No categories have been added yet"
+                options={categories.map((c) => ({ value: c.id, label: c.name ?? "Unnamed" }))}
+                value={field.value}
+                onChange={field.onChange}
+                isDisabled={isSubmitting}
+                status={status(errors.category)}
+              />
             )}
           />
-
-          <FormField
+          <Controller
             control={form.control}
             name="description"
             render={({ field }) => (
-              <FormItem className="mt-4">
-                <FormLabel>Course Description</FormLabel>
-
-                <FormControl>
-                  <Editor {...field} />
-                </FormControl>
-
-                <FormMessage />
-              </FormItem>
+              <EditorField
+                label="Course description"
+                value={field.value}
+                onChange={field.onChange}
+                error={errors.description?.message}
+              />
             )}
           />
-        </div>
-
-        <Button
-          disabled={issubmitting}
-          type="submit"
-          className="bg-sky-500 hover:bg-sky-500"
-        >
-          {issubmitting ? (
-            <div className="flex items-center space-x-2">
-              <span>creating course</span> <Loader2 className="animate-spin" />
-            </div>
-          ) : (
-            "create course"
-          )}
-        </Button>
-      </form>
-    </Form>
+        </FormLayout>
+        <HStack>
+          <Button label="Create course" type="submit" variant="primary" isLoading={isSubmitting} />
+        </HStack>
+      </VStack>
+    </form>
   );
 };

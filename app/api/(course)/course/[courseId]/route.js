@@ -3,9 +3,10 @@ import { NextResponse } from "next/server";
 
 export const GET = async (req, { params }) => {
   try {
+    const { courseId } = await params;
     const coursePublishment = await Prisma.course.findUnique({
       where: {
-        id: params.courseId,
+        id: courseId,
       },
     });
 

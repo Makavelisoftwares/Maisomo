@@ -1,14 +1,7 @@
-import React from 'react'
-import { CreatedCourse } from '../../_components/CreatedCourse'
+import { CreatedCourse } from "../../_components/CreatedCourse";
 
-function CreatetedCoursePage({params}) {
+export default async function CreatetedCoursePage({ params }) {
+  const { id } = await params;
 
-
-  return (
-    <div>
-      <CreatedCourse id={params.id}/>
-    </div>
-  )
+  return <CreatedCourse id={id} />;
 }
-
-export default CreatetedCoursePage

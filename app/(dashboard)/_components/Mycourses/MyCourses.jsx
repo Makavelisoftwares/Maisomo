@@ -1,7 +1,7 @@
-import { ServerSession } from "@/utils/ServerSession";
-import { columns } from "./Columns";
-import { DataTable } from "./Data-table";
+import moment from "moment";
 import { Prisma } from "@/lib/db";
+import { ServerSession } from "@/utils/ServerSession";
+import { CoursesTable } from "./CoursesTable";
 
 export const MyCourses = async () => {
   const { email } = await ServerSession();
@@ -19,26 +19,15 @@ export const MyCourses = async () => {
     },
   });
 
-  // console.log(courses);
-
-  const payments = [
-    {
-      id: "728ed52f",
-      amount: 100,
-      status: "pending",
-      email: "m@example.com",
-    },
-    {
-      id: "489e1d42",
-      amount: 125,
-      status: "processing",
-      email: "example@gmail.com",
-    },
-  ];
-
   return (
-    <div className="mt-2">
-      <DataTable columns={columns} data={courses} />
-    </div>
+    <CoursesTable
+      courses={courses.map((course) => ({
+        id: course.id,
+        title: course.title ?? "Untitled course",
+        category: course.category?.name ?? "",
+        status: course.published ? "Published" : "Draft",
+        updatedOn: moment(course.updatedAt).format("YYYY-MM-DD"),
+      }))}
+    />
   );
 };

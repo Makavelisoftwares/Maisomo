@@ -1,7 +1,7 @@
+import { redirect } from "next/navigation";
+import { Center } from "@astryxdesign/core/Center";
 import { Prisma } from "@/lib/db";
 import { ServerSession } from "@/utils/ServerSession";
-import React from "react";
-import { redirect } from "next/navigation";
 import { SelectRole } from "../_components/SelectRole";
 
 export default async function RolePage() {
@@ -26,8 +26,10 @@ export default async function RolePage() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen">
-      <SelectRole />
-    </div>
+    <main>
+      <Center minHeight="100dvh" padding={4}>
+        <SelectRole />
+      </Center>
+    </main>
   );
 }

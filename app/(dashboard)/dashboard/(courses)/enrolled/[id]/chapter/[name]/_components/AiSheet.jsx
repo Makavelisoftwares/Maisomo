@@ -1,165 +1,100 @@
 "use client";
 
-import { MarkdownLite } from "@/components/MarkDown";
-import { Preview } from "@/components/Preview";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Button } from "@astryxdesign/core/Button";
+import { ChatComposer } from "@astryxdesign/core/Chat";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
+import { Markdown } from "@astryxdesign/core/Markdown";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { useToast } from "@astryxdesign/core/Toast";
+import { VStack } from "@astryxdesign/core/VStack";
 import axios from "axios";
-import { useFormik } from "formik";
-import { Bot, CheckCheck, Copy, MoreHorizontal, Send } from "lucide-react";
+import { Bot, Copy, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 export const AiSheet = ({ params }) => {
   const courseId = params?.id;
   const chapterId = params?.name;
-  const [content, setcontent] = useState("");
-  const [isLoading, setisLoading] = useState(false);
-  const [copied, setcopied] = useState(false);
-  const [showClipboard, setshowClipboard] = useState(false);
+  const toast = useToast();
+  const [isOpen, setIsOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [content, setContent] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const { errors, values, handleBlur, handleChange, handleSubmit, touched } =
-    useFormik({
-      initialValues: {
-        question: "",
-      },
-      onSubmit: async (items, actions) => {
-        try {
-          setisLoading(true);
-          setshowClipboard(true);
-          const resp = await axios.post("/api/question", {
-            courseId,
-            chapterId,
-            question: items.question,
-          });
-          console.log(resp.data);
-          setcontent(resp.data);
-        } catch (error) {
-          console.log(error);
-        } finally {
-          setisLoading(false);
-        }
-      },
-    });
-
-  const handleGenerate = async () => {
+  const ask = async (url, body) => {
     try {
-      setisLoading(true);
-      setshowClipboard(true);
-      const resp = await axios.post("/api/ai", { courseId, chapterId });
-      console.log(resp.data);
-      setcontent(resp.data);
+      setIsLoading(true);
+      const response = await axios.post(url, body);
+      setContent(response.data);
     } catch (error) {
       console.log(error);
+      toast({ body: "The assistant could not answer. Please try again.", type: "error" });
     } finally {
-      setisLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(content);
-    setcopied(true);
+  const submitQuestion = (value) => {
+    if (!value.trim() || isLoading) return;
+    setQuestion("");
+    ask("/api/question", { courseId, chapterId, question: value });
+  };
 
-    setTimeout(() => {
-      setcopied(false);
-    }, 1000);
+  const copy = async () => {
+    await navigator.clipboard.writeText(content);
+    toast({ body: "Answer copied" });
   };
 
   return (
-    <Sheet className="h-screen ">
-      <SheetTrigger asChild>
-        <Button
-          size="sm"
-          className="bg-sky-600 hover:bg-sky-900 text-white h-[50px] w-[50px] rounded-full"
-        >
-          <Bot />
-        </Button>
-      </SheetTrigger>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>
-            Welcome to <span className="text-emerald-500">MAiSOMO</span> ai
-            assistant
-          </SheetTitle>
-          <SheetDescription>
-            This AI assistant provides more content on the course and chapter
-            you're in. It also provides books and links that can be used to
-            further enhance your understanding to this course and chapter.
-          </SheetDescription>
-        </SheetHeader>
-
-        <ScrollArea className="h-[65vh]">
-          {isLoading ? (
-            <div className="text-xs w-full h-full flex items-center justify-center space-x-1 mt-44">
-              <span className="text-emerald-500 mr-1">MAiSOMO</span> is
-              thinking...
-            </div>
-          ) : (
-            <div>
-              {showClipboard && (
-                <div
-                  onClick={handleCopy}
-                  className="flex items-center justify-end mr-6"
-                >
-                  {copied ? (
-                    <CheckCheck className="text-emerald-400" />
-                  ) : (
-                    <Copy className="text-zinc-500 cursor-pointer" />
-                  )}
-                </div>
-              )}
-
-              <div>
-                <Preview value={content} />
-              </div>
-              {/* <MarkdownLite text={content} /> */}
-            </div>
-          )}
-        </ScrollArea>
-
-        <SheetFooter className="flex items-center justify-between">
-          <div>
-            <Input
-              placeholder="Ask me a question..."
-              onChange={handleChange}
-              onBlur={handleBlur}
-              value={values.question}
-              name="question"
-              id="question"
+    <>
+      <Button label="AI assistant" variant="primary" icon={<Bot size={16} />} onClick={() => setIsOpen(true)} />
+      <Drawer isOpen={isOpen} onOpenChange={setIsOpen} label="AI assistant" width={480}>
+        <Layout
+          header={
+            <DrawerHeader
+              title="MAiSOMO AI assistant"
+              subtitle="Ask about this course and chapter."
+              onOpenChange={setIsOpen}
             />
-          </div>
-
-          <div className="flex items-center space-x-1">
-            <div>
-              <Button
-                size="sm"
-                onClick={handleSubmit}
-                className="bg-sky-500 hover:bg-sky-700"
-              >
-                <Send />
-              </Button>
-            </div>
-            <div>
-              <Button
-                onClick={handleGenerate}
-                size="sm"
-                className="flex items-center bg-emerald-400 hover:bg-emerald-500"
-              >
-                <MoreHorizontal />
-              </Button>
-            </div>
-          </div>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+          }
+          content={
+            <LayoutContent>
+              {isLoading ? (
+                <Spinner label="MAiSOMO is thinking…" />
+              ) : content ? (
+                <VStack gap={3} hAlign="start">
+                  <Button label="Copy answer" size="sm" variant="ghost" icon={<Copy size={14} />} onClick={copy} />
+                  <Markdown headingLevelStart={3}>{String(content)}</Markdown>
+                </VStack>
+              ) : (
+                <EmptyState
+                  title="Ask a question"
+                  description="Or get the key concepts of this chapter, with books and links to go further."
+                />
+              )}
+            </LayoutContent>
+          }
+          footer={
+            <LayoutFooter hasDivider padding={4}>
+              <VStack gap={2}>
+                <Button
+                  label="Explain key concepts"
+                  icon={<Sparkles size={16} />}
+                  isDisabled={isLoading}
+                  onClick={() => ask("/api/ai", { courseId, chapterId })}
+                />
+                <ChatComposer
+                  value={question}
+                  onChange={setQuestion}
+                  onSubmit={submitQuestion}
+                  placeholder="Ask me a question…"
+                />
+              </VStack>
+            </LayoutFooter>
+          }
+        />
+      </Drawer>
+    </>
   );
 };

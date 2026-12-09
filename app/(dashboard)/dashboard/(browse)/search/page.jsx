@@ -1,9 +1,8 @@
-import { Banner } from "@/app/(dashboard)/_components/Banner";
-import { Cards } from "@/app/(dashboard)/_components/Cards";
-import { Categories } from "@/app/(dashboard)/_components/Categories";
+import { CourseCatalog } from "@/app/(dashboard)/_components/CourseCatalog";
+import { toCardCourse } from "@/app/(dashboard)/_components/toCardCourse";
+import { PageHeader } from "@/components/PageHeader";
 import { Prisma } from "@/lib/db";
 import { ServerSession } from "@/utils/ServerSession";
-import React from "react";
 
 async function BrowsePage() {
   const { email } = await ServerSession();
@@ -21,7 +20,6 @@ async function BrowsePage() {
       },
     },
     include: {
-      category: true,
       instructor: true,
       chapters: true,
     },
@@ -31,12 +29,18 @@ async function BrowsePage() {
   });
 
   const Category = await Prisma.category.findMany();
+  const enrollments = await Prisma.enrollment.findMany({ where: { studentId: User?.id } });
 
   return (
-    <div>
-      <Categories courses={Courses} data={Category} />
-      <Cards data={Courses} />
-    </div>
+    <>
+      <PageHeader title="Browse courses" description="Find a course and enrol." />
+      <CourseCatalog
+        courses={Courses.map(toCardCourse)}
+        categories={Category.map(({ id, name }) => ({ id, name }))}
+        userId={User?.id}
+        enrolledIds={enrollments.map((e) => e.courseId)}
+      />
+    </>
   );
 }
 

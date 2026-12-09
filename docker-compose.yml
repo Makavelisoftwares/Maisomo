@@ -1,0 +1,57 @@
+name: maisomo
+
+x-database-url: &database-url mysql://${MYSQL_USER:-maisomo}:${MYSQL_PASSWORD:-maisomo}@db:3306/${MYSQL_DATABASE:-maisomo}
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-maisomo}
+      MYSQL_USER: ${MYSQL_USER:-maisomo}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-maisomo}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      # TCP check, so the temporary server used during first-time setup does not count
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  # Runs once to create or update the tables and seed the categories, then exits
+  db-push:
+    build:
+      context: .
+      target: builder
+    command: ["sh", "-c", "npx prisma db push --skip-generate && npx prisma db seed"]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: *database-url
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET in .env}
+      CLIENT_ID: ${CLIENT_ID:-}
+      CLIENT_SECRET: ${CLIENT_SECRET:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      UPLOADTHING_SECRET: ${UPLOADTHING_SECRET:-}
+      UPLOADTHING_APP_ID: ${UPLOADTHING_APP_ID:-}
+    depends_on:
+      db-push:
+        condition: service_completed_successfully
+
+volumes:
+  db_data:

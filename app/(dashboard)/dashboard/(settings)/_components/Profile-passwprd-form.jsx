@@ -1,24 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import * as z from "zod";
-
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import { useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useToast } from "@astryxdesign/core/Toast";
+import { VStack } from "@astryxdesign/core/VStack";
 import axios from "axios";
-import { Loader2 } from "lucide-react";
+import { Controller, useForm } from "react-hook-form";
+import * as z from "zod";
 
 const formSchema = z.object({
   currentpassword: z.string().min(4, {
@@ -29,92 +19,53 @@ const formSchema = z.object({
   }),
 });
 
-/**
- * ProfilePasswordForm component.
- *
- * Allows user to update their password.
- * Handles form submission and makes API call to update password.
- * Shows loading state and error messages.
- * Uses React Hook Form for form management.
- */
 export const ProfilePasswordForm = () => {
-  const [isSubmitting, setisSubmitting] = useState(false);
+  const toast = useToast();
 
   const form = useForm({
     resolver: zodResolver(formSchema),
+    defaultValues: { currentpassword: "", newpassword: "" },
   });
+  const { isSubmitting } = form.formState;
 
   async function onSubmit(data) {
     try {
-      setisSubmitting(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      const response = await axios.put("/api/new-password", {
-        newpassword: data.newpassword,
-        currentpassword: data.currentpassword,
-      });
-
-      console.log(response.data);
-      toast.message(response.data);
+      const response = await axios.put("/api/new-password", data);
+      toast({ body: response.data });
+      form.reset();
     } catch (error) {
       console.log(error);
-      toast.message(error.response.data);
-    } finally {
-      setisSubmitting(false);
+      toast({ body: error.response?.data || "Could not update the password", type: "error" });
     }
   }
 
+  const input = (name, label, autoComplete) => (
+    <Controller
+      control={form.control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <TextInput
+          label={label}
+          type="password"
+          autoComplete={autoComplete}
+          value={field.value}
+          onChange={field.onChange}
+          isDisabled={isSubmitting}
+          status={fieldState.error ? { type: "error", message: fieldState.error.message } : undefined}
+        />
+      )}
+    />
+  );
+
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <div>
-          <FormField
-            control={form.control}
-            name="currentpassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Current Password</FormLabel>
-                <FormControl>
-                  <Input type="password" disabled={isSubmitting} {...field} />
-                </FormControl>
-                <FormDescription>
-                  Fill in your current password you used to register your
-                  account.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="newpassword"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>New Password</FormLabel>
-                <FormControl>
-                  <Input disabled={isSubmitting} type="password" {...field} />
-                </FormControl>
-                <FormDescription>Fill in your new password.</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <Button
-          className="bg-sky-500 hover:bg-sky-500 w-full"
-          disabled={isSubmitting}
-          type="submit"
-        >
-          {isSubmitting ? (
-            <Loader2 className="animate-spin" />
-          ) : (
-            "update Password"
-          )}
-        </Button>
-      </form>
-    </Form>
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <VStack gap={4}>
+        <FormLayout>
+          {input("currentpassword", "Current password", "current-password")}
+          {input("newpassword", "New password", "new-password")}
+        </FormLayout>
+        <Button label="Update password" type="submit" variant="primary" isLoading={isSubmitting} />
+      </VStack>
+    </form>
   );
 };

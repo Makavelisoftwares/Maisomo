@@ -1,44 +1,19 @@
-import { MyCourses } from "@/app/(dashboard)/_components/Mycourses/MyCourses";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button } from "@astryxdesign/core/Button";
 import { PlusCircle } from "lucide-react";
-import Link from "next/link";
-import React from "react";
+import { MyCourses } from "@/app/(dashboard)/_components/Mycourses/MyCourses";
+import { PageHeader } from "@/components/PageHeader";
 
-function MyCoursesPage() {
+export default function MyCoursesPage() {
   return (
-    <Card className="mt-4 border-none shadow-none">
-      <CardHeader>
-        <CardTitle>Created Courses</CardTitle>
-        <CardDescription className="flex items-center justify-between">
-          <span>This page displays all courses you created and published</span>
-          <Button
-            size="sm"
-            className="text-white bg-sky-500 hover:bg-sky-500"
-            asChild
-          >
-            <Link className="flex items-center space-x-2" href="/dashboard/new">
-              <span>
-                <PlusCircle />
-              </span>
-              <span>New course</span>
-            </Link>
-          </Button>
-        </CardDescription>
-      </CardHeader>
-
-
-      <CardContent>
-        <MyCourses/>
-      </CardContent>
-    </Card>
+    <>
+      <PageHeader
+        title="My courses"
+        description="All the courses you have created."
+        actions={
+          <Button label="New course" variant="primary" icon={<PlusCircle size={16} />} href="/dashboard/new" />
+        }
+      />
+      <MyCourses />
+    </>
   );
 }
-
-export default MyCoursesPage;

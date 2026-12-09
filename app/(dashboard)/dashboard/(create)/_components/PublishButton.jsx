@@ -1,92 +1,34 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { useConfettiStore } from "@/hooks/use-confetti-store";
-import useFetch from "@/utils/useFetch";
+import { Button } from "@astryxdesign/core/Button";
+import { useToast } from "@astryxdesign/core/Toast";
 import axios from "axios";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useConfettiStore } from "@/hooks/use-confetti-store";
 
-export const PublishButton = ({ courseId }) => {
+export const PublishButton = ({ courseId, isPublished }) => {
   const confetti = useConfettiStore();
-  const [isPublished, setisPublished] = useState(false);
-  const [issubmitting, setissubmitting] = useState(false);
-
-  const [db_published, setdb_published] = useState(false);
-
   const router = useRouter();
+  const toast = useToast();
 
-  console.log("db_published", db_published);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const response = await axios.get(`/api/course/${courseId}`);
-        setdb_published(response.data);
-      } catch (error) {
-        console.log(error);
-      }
-    };
-
-    fetchData();
-  }, [courseId,db_published]);
-
-  const handleupdate = async () => {
+  const togglePublished = async () => {
     try {
-      setissubmitting(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
       const response = await axios.put("/api/course", { courseId });
-
-      console.log("response", response.data);
-
-      if (response?.data?.publishment) {
-        toast.message(response.data.message);
-        setdb_published(false);
-      } else {
-        setdb_published(true);
-        confetti.onOpen();
-        toast.message(response.data.message);
-      }
-
+      toast({ body: response.data.message });
+      // `publishment` is the state before the toggle
+      if (!response.data.publishment) confetti.onOpen();
       router.refresh();
     } catch (error) {
       console.log(error);
-    } finally {
-      setissubmitting(false);
+      toast({ body: "Could not update the course", type: "error" });
     }
   };
 
   return (
-    <div>
-      {!db_published ? (
-        <Button
-          disabled={issubmitting}
-          onClick={handleupdate}
-          className="bg-emerald-500 hover:bg-emerald-500"
-        >
-          {issubmitting ? (
-            <Loader2 className="animate-spin" />
-          ) : (
-            "publish course"
-          )}
-        </Button>
-      ) : (
-        <Button
-          disabled={issubmitting}
-          onClick={handleupdate}
-          className="bg-rose-500 hover:bg-rose-500"
-        >
-          {issubmitting ? (
-            <Loader2 className="animate-spin" />
-          ) : (
-            "unpublish course"
-          )}
-        </Button>
-      )}
-    </div>
+    <Button
+      label={isPublished ? "Unpublish course" : "Publish course"}
+      variant={isPublished ? "secondary" : "primary"}
+      clickAction={togglePublished}
+    />
   );
 };

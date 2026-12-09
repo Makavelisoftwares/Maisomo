@@ -1,15 +1,7 @@
-import React from "react";
 import { ChapterInfoCard } from "../../../../_components/Chapter-Info-Card";
 
-function ChapterPage({ params }) {
+export default async function ChapterPage({ params }) {
+  const { chapterid } = await params;
 
-  const chapterId = params?.chapterid;
-
-  return(
-    <div>
-      <ChapterInfoCard id={chapterId}/>
-    </div>
-  )
+  return <ChapterInfoCard id={chapterid} />;
 }
-
-export default ChapterPage;

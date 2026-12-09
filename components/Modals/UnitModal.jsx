@@ -1,40 +1,24 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import * as z from "zod";
-
-import { useModal } from "@/hooks/use-store";
-
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Editor } from "../Editor";
-import { ScrollArea } from "../ui/scroll-area";
-import { UploadDropzone } from "@/lib/uploadthing";
-import { useState } from "react";
-import { Loader2, VideoIcon, X } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
+import { Link } from "@astryxdesign/core/Link";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useToast } from "@astryxdesign/core/Toast";
+import { VStack } from "@astryxdesign/core/VStack";
 import axios from "axios";
-import { toast } from "sonner";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import * as z from "zod";
+import { useModal } from "@/hooks/use-store";
+import { UploadDropzone } from "@/lib/uploadthing";
+import { EditorField } from "../EditorField";
 
 const formSchema = z.object({
   title: z.string().min(4, {
@@ -48,22 +32,18 @@ const formSchema = z.object({
 export const UnitModal = () => {
   const { type, isOpen, onClose } = useModal();
   const [Video, setVideo] = useState("");
-  const [isSubmitting, setisSubmitting] = useState(false);
   const param = usePathname().split("/")[3];
   const router = useRouter();
-
-  const handleModlaChange = isOpen && type === "unitmodal";
+  const toast = useToast();
 
   const form = useForm({
     resolver: zodResolver(formSchema),
+    defaultValues: { title: "", content: "" },
   });
+  const { isSubmitting, errors } = form.formState;
 
   async function onSubmit(data) {
     try {
-      setisSubmitting(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
       const response = await axios.post("/api/chapter", {
         Video,
         param,
@@ -71,115 +51,105 @@ export const UnitModal = () => {
         content: data.content,
       });
 
-      toast.message(response.data);
+      toast({ body: response.data });
+      form.reset();
+      setVideo("");
       onClose();
-
       router.refresh();
     } catch (error) {
       console.log(error);
-    } finally {
-      setisSubmitting(false);
+      toast({ body: "Could not save the chapter", type: "error" });
     }
   }
 
-  return (
-    <Dialog open={handleModlaChange} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Chapter Creation</DialogTitle>
-          <DialogDescription>
-            Let's create your chapter before publishing your course
-          </DialogDescription>
-        </DialogHeader>
+  // Closed dialogs keep their children mounted, which would load the editor on every page
+  if (!(isOpen && type === "unitmodal")) return null;
 
-        <ScrollArea className="h-[50vh] px-3">
-          <Form {...form}>
-            <form className="space-y-8">
-              <FormField
+  return (
+    <Dialog
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      purpose="form"
+      width={720}
+      maxHeight="85dvh"
+    >
+      <Layout
+        header={
+          <DialogHeader
+            title="New chapter"
+            subtitle="Create your chapters before publishing the course."
+            onOpenChange={onClose}
+          />
+        }
+        content={
+          <LayoutContent>
+            <FormLayout>
+              <Controller
                 control={form.control}
                 name="title"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl>
-                      <Input
-                        disabled={isSubmitting}
-                        placeholder="chapter title"
-                        {...field}
-                      />
-                    </FormControl>
-
-                    <FormMessage />
-                  </FormItem>
+                  <TextInput
+                    label="Title"
+                    placeholder="Chapter title"
+                    value={field.value}
+                    onChange={field.onChange}
+                    isDisabled={isSubmitting}
+                    status={errors.title ? { type: "error", message: errors.title.message } : undefined}
+                  />
                 )}
               />
-
-              <FormField
+              <Controller
                 control={form.control}
                 name="content"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Chapter Content</FormLabel>
-                    <FormControl>
-                      <Editor disabled={isSubmitting} {...field} />
-                    </FormControl>
-
-                    <FormMessage />
-                  </FormItem>
+                  <EditorField
+                    label="Chapter content"
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={errors.content?.message}
+                  />
                 )}
               />
-
               {Video ? (
-                <div className="flex relative items-center mb-2 rounded-md bg-sky-100 p-2 space-x-4 w-full">
-                  <div className="h-[30px] p-1 flex items-center justify-center w-[30px] border border-sky-500 rounded-full">
-                    <VideoIcon className="text-sky-500 w-[30px] h-[30px] " />
-                  </div>
-                  <span className="text-sm hover:underline text-sky-600">
-                    <Link target="_blank" href={Video}>
-                      {Video}
+                <Banner
+                  status="success"
+                  title="Video uploaded"
+                  description={
+                    <Link href={Video} isExternalLink>
+                      View video
                     </Link>
-                  </span>
-                  <div
-                    onClick={() => setVideo("")}
-                    className="absolute -top-2 bg-rose-500 text-white w-[25px] h-[25px] flex items-center justify-center cursor-pointer rounded-full right-2"
-                  >
-                    <X />
-                  </div>
-                </div>
-              ) : (
-                <UploadDropzone
-                  endpoint="chapterVideo"
-                  onClientUploadComplete={(res) => {
-                    console.log(res[0].url);
-                    setVideo(res[0].url);
-                  }}
-                  onUploadError={(error) => {
-                    console.log(error);
-                  }}
+                  }
+                  endContent={<Button label="Remove" size="sm" variant="ghost" onClick={() => setVideo("")} />}
                 />
+              ) : (
+                <VStack gap={1}>
+                  <UploadDropzone
+                    endpoint="chapterVideo"
+                    onClientUploadComplete={(res) => setVideo(res[0].url)}
+                    onUploadError={(error) => {
+                      console.log(error);
+                      toast({ body: "Video upload failed", type: "error" });
+                    }}
+                  />
+                </VStack>
               )}
-            </form>
-          </Form>
-        </ScrollArea>
-
-        <DialogFooter>
-          <Button
-            disabled={isSubmitting}
-            className="bg-sky-500 hover:bg-sky-500"
-            onClick={form.handleSubmit(onSubmit)}
-            type="submit"
-          >
-            {isSubmitting ? (
-              <div className="flex items-center space-x-2">
-                <span>Saving</span>
-                <Loader2 className="animate-spin" />
-              </div>
-            ) : (
-              "Save"
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+            </FormLayout>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter hasDivider padding={4}>
+            <HStack gap={2} hAlign="end">
+              <Button label="Cancel" variant="ghost" onClick={onClose} />
+              <Button
+                label="Save chapter"
+                variant="primary"
+                isLoading={isSubmitting}
+                onClick={form.handleSubmit(onSubmit)}
+              />
+            </HStack>
+          </LayoutFooter>
+        }
+      />
     </Dialog>
   );
 };

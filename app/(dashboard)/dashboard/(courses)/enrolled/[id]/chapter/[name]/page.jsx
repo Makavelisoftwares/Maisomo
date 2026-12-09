@@ -1,17 +1,14 @@
+import { Button } from "@astryxdesign/core/Button";
+import { ArrowLeft } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Preview } from "@/components/Preview";
 import { VideoPlayer } from "@/components/Video-player";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Prisma } from "@/lib/db";
-import React from "react";
 import { AiSheet } from "./_components/AiSheet";
 
 async function StudentChapterPage({ params }) {
-  const chapterId = params?.name;
+  const resolvedParams = await params;
+  const chapterId = resolvedParams.name;
 
   const chapter = await Prisma.chapter.findUnique({
     where: {
@@ -20,24 +17,24 @@ async function StudentChapterPage({ params }) {
   });
 
   return (
-    <div>
-      <Card className="border-none shadow-none">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>
-              Chapter:
-              {chapter?.title}
-            </CardTitle>
-            <AiSheet  params={params}/>
-          </div>
-
-          <CardDescription>
-            {chapter?.video && <VideoPlayer value={chapter?.video} />}
-            <Preview value={chapter?.content} />
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </div>
+    <>
+      <PageHeader
+        title={chapter?.title}
+        actions={
+          <>
+            <Button
+              label="All chapters"
+              variant="ghost"
+              icon={<ArrowLeft size={16} />}
+              href={`/dashboard/enrolled/${resolvedParams.id}`}
+            />
+            <AiSheet params={resolvedParams} />
+          </>
+        }
+      />
+      {chapter?.video && <VideoPlayer value={chapter.video} />}
+      <Preview value={chapter?.content} />
+    </>
   );
 }
 

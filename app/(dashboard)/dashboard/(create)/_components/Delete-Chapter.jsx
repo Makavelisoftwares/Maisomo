@@ -1,46 +1,52 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Button } from "@astryxdesign/core/Button";
+import { useToast } from "@astryxdesign/core/Toast";
 import axios from "axios";
-import { Loader2, Trash } from "lucide-react";
+import { Trash } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 export const ChapterDelete = ({ id }) => {
+  const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setisSubmitting] = useState(false);
-  const pathname = usePathname();
+  const coursepath = usePathname().split("/")[3];
   const router = useRouter();
-  const coursepath = pathname.split("/")[3];
-  
+  const toast = useToast();
 
   const handleDelete = async () => {
     try {
       setisSubmitting(true);
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
       const response = await axios.delete(`/api/chapter/${id}`);
-
-      toast.message(response.data);
-
+      toast({ body: response.data });
       router.push(`/dashboard/new/${coursepath}`);
-      
+      router.refresh();
     } catch (error) {
       console.log(error);
+      toast({ body: "Could not delete the chapter", type: "error" });
     } finally {
       setisSubmitting(false);
     }
   };
 
   return (
-    <Button
-      disabled={isSubmitting}
-      onClick={handleDelete}
-      variant="destructive"
-      size="sm"
-    >
-      {isSubmitting ? <Loader2 className="animate-spin" /> : <Trash />}
-    </Button>
+    <>
+      <Button
+        label="Delete chapter"
+        variant="destructive"
+        icon={<Trash size={16} />}
+        onClick={() => setIsOpen(true)}
+      />
+      <AlertDialog
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        title="Delete chapter?"
+        description="This chapter will be permanently deleted."
+        actionLabel="Delete chapter"
+        isActionLoading={isSubmitting}
+        onAction={handleDelete}
+      />
+    </>
   );
 };

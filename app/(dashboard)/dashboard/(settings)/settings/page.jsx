@@ -1,35 +1,17 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import React from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { PageHeader } from "@/components/PageHeader";
 import { ProfileCard } from "../_components/ProfileCard";
-import { AlertTriangle } from "lucide-react";
 
-function SettingsPage() {
+export default function SettingsPage() {
   return (
     <>
-      <div className="flex items-center space-x-2 bg-amber-100 text-gray-800 text-sm p-2">
-        <AlertTriangle />
-        <span>
-          Google Account User should avoid updating their information. This may
-          result to application error
-        </span>
-      </div>
-      <Card className="border-none dark:bg-[#121212] shadow-none">
-        <CardHeader>
-          <CardTitle>Settings</CardTitle>
-          <CardDescription>Control your profile setup</CardDescription>
-          <CardContent>
-            <ProfileCard />
-          </CardContent>
-        </CardHeader>
-      </Card>
+      <PageHeader title="Settings" description="Control your profile setup." />
+      <Banner
+        status="warning"
+        title="Signed in with Google?"
+        description="Avoid updating your information here, as this may cause application errors."
+      />
+      <ProfileCard />
     </>
   );
 }
-
-export default SettingsPage;

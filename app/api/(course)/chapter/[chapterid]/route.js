@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 export const DELETE = async (req, { params }) => {
   try {
-    const id = params.chapterid;
+    const { chapterid: id } = await params;
 
     await Prisma.chapter.delete({
       where: {

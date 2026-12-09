@@ -1,18 +1,24 @@
-import { NavBarDashboard } from "./_components/NavBar";
-import { SideBar } from "./_components/SideBar";
+import { redirect } from "next/navigation";
+import { Prisma } from "@/lib/db";
+import { ServerSession } from "@/utils/ServerSession";
+import { DashboardShell } from "./_components/DashboardShell";
 
-export default function DashboardLayout({ children }) {
+export default async function DashboardLayout({ children }) {
+  const { email, name, image } = await ServerSession();
+
+  if (!email) {
+    redirect("/auth/sign-in");
+  }
+
+  const user = await Prisma.user.findUnique({ where: { email } });
+
+  if (!user) {
+    redirect("/auth/sign-in");
+  }
+
   return (
-    <div className="flex">
-      <div>
-        <SideBar />
-      </div>
-      <div className="pl-[200px] w-full">
-        <div className="px-3 py-2 border-b dark:bg-[#121212] border-zinc-400/30">
-          <NavBarDashboard />
-        </div>
-        <div className="px-3 mt-3 dark:bg-[#121212] dark:text-slate-50">{children}</div>
-      </div>
-    </div>
+    <DashboardShell name={user.name ?? name} image={image} role={user.role}>
+      {children}
+    </DashboardShell>
   );
 }

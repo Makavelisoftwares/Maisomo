@@ -1,14 +1,13 @@
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/PageHeader";
 import { Prisma } from "@/lib/db";
 import { ServerSession } from "@/utils/ServerSession";
-import { redirect } from "next/navigation";
-import { InstructorDasboard } from "../_components/Instructor/Dashboard";
-import { StudentDashboard } from "../_components/Student/StudentDashboard";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { EnrolledCourses } from "../_components/EnrolledCourses";
 
 async function DasboardPage() {
   const { user } = await ServerSession();
@@ -24,15 +23,17 @@ async function DasboardPage() {
     },
   });
 
-  const Courses = await Prisma.course.findMany({
-    where: {
-      instructorId: User?.id,
-    },
-  });
+  if (!User) {
+    return redirect("/auth/sign-in");
+  }
+
+  if (User.role == "NONE") {
+    return redirect("/role");
+  }
 
   const enrollments = await Prisma.enrollment.findMany({
     where: {
-      studentId: User?.id,
+      studentId: User.id,
     },
     include: {
       course: {
@@ -44,42 +45,57 @@ async function DasboardPage() {
     },
   });
 
-  if (!User) {
-    return redirect("/auth/sign-in");
-  }
+  if (User.role == "STUDENT") {
+    if (enrollments.length == 0) {
+      return redirect("/dashboard/search");
+    }
 
-  if (User.role == "NONE") {
-    return redirect("/role");
-  }
-
-  if (User.role == "STUDENT" && enrollments.length == 0) {
-    return redirect("/dashboard/search");
-  }
-
-  if (User.role == "STUDENT" && enrollments.length > 0) {
     return (
-      <div>
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle>My Enrollments</CardTitle>
-            <CardDescription>
-              You have successfully enrolled to
-              <span className="mx-1 font-bold text-black">
-                {enrollments.length}
-              </span>
-              courses
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <StudentDashboard enrols={enrollments} />
-      </div>
+      <>
+        <PageHeader
+          title="My enrolments"
+          description={`You are enrolled in ${enrollments.length} ${enrollments.length === 1 ? "course" : "courses"}.`}
+        />
+        <EnrolledCourses enrollments={enrollments} userId={User.id} />
+      </>
     );
   }
 
+  const own = { instructorId: User.id };
+  const [courses, published, chapters, enrolments] = await Promise.all([
+    Prisma.course.count({ where: own }),
+    Prisma.course.count({ where: { ...own, published: true } }),
+    Prisma.chapter.count({ where: { course: own } }),
+    Prisma.enrollment.count({ where: { course: own } }),
+  ]);
+
+  const stats = [
+    { label: "Your courses", value: courses },
+    { label: "Published", value: published },
+    { label: "Chapters", value: chapters },
+    { label: "Enrolments", value: enrolments },
+  ];
+
   return (
-    <div>
-      <InstructorDasboard enrols={enrollments} />
-    </div>
+    <>
+      <PageHeader title={`Welcome, ${User.name ?? "instructor"}`} description="An overview of your teaching." />
+      <Grid columns={{ minWidth: 200, max: 4 }} gap={4}>
+        {stats.map((stat) => (
+          <Card key={stat.label}>
+            <VStack gap={1}>
+              <Text type="supporting" color="secondary">
+                {stat.label}
+              </Text>
+              <Text type="display-2" hasTabularNumbers>
+                {stat.value}
+              </Text>
+            </VStack>
+          </Card>
+        ))}
+      </Grid>
+      <Heading level={2}>Enrolled courses</Heading>
+      <EnrolledCourses enrollments={enrollments} userId={User.id} />
+    </>
   );
 }
 

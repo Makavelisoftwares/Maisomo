@@ -1,12 +1,7 @@
-import React from "react";
 import { CourseDescription } from "../_components/CourseDescription";
 
-function EnrolledCoursePage({ params }) {
-  return (
-    <div>
-      <CourseDescription courseId={params?.id}/>
-    </div>
-  );
-}
+export default async function EnrolledCoursePage({ params }) {
+  const { id } = await params;
 
-export default EnrolledCoursePage;
+  return <CourseDescription courseId={id} />;
+}
