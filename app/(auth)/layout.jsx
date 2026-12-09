@@ -1,11 +1,11 @@
-import React from 'react'
+import { Center } from "@astryxdesign/core/Center";
 
-function AuthLayoutPage({children}) {
+export default function AuthLayoutPage({ children }) {
   return (
-    <main className='flex items-center justify-center min-h-screen'>
+    <main>
+      <Center minHeight="100dvh" padding={4}>
         {children}
+      </Center>
     </main>
-  )
+  );
 }
-
-export default AuthLayoutPage

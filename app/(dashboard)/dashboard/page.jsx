@@ -1,86 +1,94 @@
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { PageHeader } from "@/components/PageHeader";
+import { flattenLessons, learnerCourses } from "@/lib/courses";
 import { Prisma } from "@/lib/db";
-import { ServerSession } from "@/utils/ServerSession";
-import { redirect } from "next/navigation";
-import { InstructorDasboard } from "../_components/Instructor/Dashboard";
-import { StudentDashboard } from "../_components/Student/StudentDashboard";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { formatDate, plural } from "@/lib/format";
+import { pageUser } from "@/lib/guard";
+import { CourseCard } from "../_components/CourseCard";
 
-async function DasboardPage() {
-  const { user } = await ServerSession();
+export const metadata = { title: "My learning" };
 
-  if (!user) {
-    return redirect("/auth/sign-in");
-  }
-
-  // CHECKING FOR ROLE
-  const User = await Prisma.user.findUnique({
-    where: {
-      email: user?.email,
-    },
+export default async function DashboardPage() {
+  const user = await pageUser();
+  const courses = await learnerCourses(user.id);
+  const announcements = await Prisma.announcement.findMany({
+    where: { OR: [{ courseId: null }, { courseId: { in: courses.map((item) => item.course.id) } }] },
+    include: { course: { select: { title: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 3,
   });
-
-  const Courses = await Prisma.course.findMany({
-    where: {
-      instructorId: User?.id,
-    },
-  });
-
-  const enrollments = await Prisma.enrollment.findMany({
-    where: {
-      studentId: User?.id,
-    },
-    include: {
-      course: {
-        include: {
-          instructor: true,
-          chapters: true,
-        },
-      },
-    },
-  });
-
-  if (!User) {
-    return redirect("/auth/sign-in");
-  }
-
-  if (User.role == "NONE") {
-    return redirect("/role");
-  }
-
-  if (User.role == "STUDENT" && enrollments.length == 0) {
-    return redirect("/dashboard/search");
-  }
-
-  if (User.role == "STUDENT" && enrollments.length > 0) {
-    return (
-      <div>
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle>My Enrollments</CardTitle>
-            <CardDescription>
-              You have successfully enrolled to
-              <span className="mx-1 font-bold text-black">
-                {enrollments.length}
-              </span>
-              courses
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <StudentDashboard enrols={enrollments} />
-      </div>
-    );
-  }
+  const completed = courses.filter((item) => item.enrollment.completedAt).length;
 
   return (
-    <div>
-      <InstructorDasboard enrols={enrollments} />
-    </div>
+    <>
+      <PageHeader
+        title={`Welcome, ${user.firstname || user.name || "learner"}`}
+        description={
+          courses.length
+            ? `You are enrolled in ${plural(courses.length, "course")} and have completed ${completed}.`
+            : "Pick a course to start learning."
+        }
+      />
+
+      {announcements.length > 0 && (
+        <VStack gap={2}>
+          <Heading level={2}>Updates</Heading>
+          {announcements.map((item) => (
+            <Card key={item.id}>
+              <VStack gap={1}>
+                <Heading level={3}>{item.title}</Heading>
+                <Text type="supporting" color="secondary">
+                  {item.course?.title ?? "All learners"} · {formatDate(item.createdAt)}
+                </Text>
+                <Text display="block">{item.body}</Text>
+              </VStack>
+            </Card>
+          ))}
+        </VStack>
+      )}
+
+      {courses.length === 0 ? (
+        <EmptyState
+          title="You are not enrolled in any course"
+          description="Browse the catalogue to get started."
+          actions={<Button label="Browse courses" variant="primary" href="/dashboard/catalog" />}
+        />
+      ) : (
+        <Grid columns={{ minWidth: 280, max: 3 }} gap={4}>
+          {courses.map(({ course, enrollment, progress }) => {
+            const lessons = flattenLessons(course);
+            // Resume where the learner stopped
+            const resume = lessons.find((lesson) => lesson.id === enrollment.lastLessonId) ?? lessons[0];
+            return (
+              <CourseCard
+                key={course.id}
+                course={course}
+                lessonCount={lessons.length}
+                percent={progress.percent}
+                completed={Boolean(enrollment.completedAt)}
+                actions={
+                  <>
+                    <Button label="Overview" variant="ghost" href={`/dashboard/courses/${course.id}`} />
+                    {resume && (
+                      <Button
+                        label={enrollment.lastLessonId ? "Resume" : "Start"}
+                        variant="primary"
+                        href={`/dashboard/courses/${course.id}/lessons/${resume.id}`}
+                      />
+                    )}
+                  </>
+                }
+              />
+            );
+          })}
+        </Grid>
+      )}
+    </>
   );
 }
-
-export default DasboardPage;

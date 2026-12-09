@@ -1,15 +1,18 @@
-import Link from "next/link";
 import Image from "next/image";
+import { siteConfig } from "@/config/site";
 
-export const Logo = () => {
-  return (
-    <Link href="/">
-      <div className="flex items-center space-x-1">
-        <Image src="/logo.svg" alt="logo" height={30} width={30} />
-        <span className="text-neutral-700 dark:text-slate-50 font-semibold text-lg md:block hidden">
-          MAiSOMO
-        </span>
-      </div>
-    </Link>
-  );
-};
+// Square mark for navigation bars
+export const LogoMark = () => (
+  <Image src="/f2an-icon.jpg" alt="" height={28} width={28} />
+);
+
+// Full logo with the organisation name (566 x 239)
+export const LogoFull = ({ width = 220 }) => (
+  <Image
+    src="/f2an-logo.png"
+    alt={siteConfig.organisation}
+    width={width}
+    height={Math.round((width * 239) / 566)}
+    priority
+  />
+);

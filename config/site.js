@@ -1,5 +1,7 @@
 export const siteConfig = {
-  name: "MAiSOMO",
+  name: "F2AN Learning",
+  organisation: "Faith to Action Network",
   description:
-    "Let AI be your assistant in improving your knowledege, reduce resource hustling using this AI LMS system",
+    "Online courses and capacity building from Faith to Action Network, a Southern-led global interfaith network.",
+  website: "https://faithtoactionetwork.org",
 };

@@ -1,18 +1,12 @@
-import { NavBarDashboard } from "./_components/NavBar";
-import { SideBar } from "./_components/SideBar";
+import { pageUser } from "@/lib/guard";
+import { DashboardShell } from "./_components/DashboardShell";
 
-export default function DashboardLayout({ children }) {
+export default async function DashboardLayout({ children }) {
+  const user = await pageUser();
+
   return (
-    <div className="flex">
-      <div>
-        <SideBar />
-      </div>
-      <div className="pl-[200px] w-full">
-        <div className="px-3 py-2 border-b dark:bg-[#121212] border-zinc-400/30">
-          <NavBarDashboard />
-        </div>
-        <div className="px-3 mt-3 dark:bg-[#121212] dark:text-slate-50">{children}</div>
-      </div>
-    </div>
+    <DashboardShell name={user.name ?? user.email} image={user.image} role={user.role}>
+      {children}
+    </DashboardShell>
   );
 }
