@@ -223,7 +223,7 @@ CREATE TABLE `Certificate` (
 CREATE TABLE `CertificateTemplate` (
     `id` INTEGER NOT NULL DEFAULT 1,
     `heading` VARCHAR(191) NOT NULL DEFAULT 'Certificate of Completion',
-    `body` TEXT NOT NULL DEFAULT 'has successfully completed the course',
+    `body` VARCHAR(1000) NOT NULL DEFAULT 'has successfully completed the course',
     `signatoryName` VARCHAR(191) NOT NULL DEFAULT '',
     `signatoryTitle` VARCHAR(191) NOT NULL DEFAULT '',
     `signatureUrl` TEXT NULL,
@@ -338,4 +338,3 @@ ALTER TABLE `Announcement` ADD CONSTRAINT `Announcement_authorId_fkey` FOREIGN K
 
 -- AddForeignKey
 ALTER TABLE `ActivityEvent` ADD CONSTRAINT `ActivityEvent_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-

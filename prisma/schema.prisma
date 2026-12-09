@@ -275,7 +275,7 @@ model Certificate {
 model CertificateTemplate {
   id             Int     @id @default(1)
   heading        String  @default("Certificate of Completion")
-  body           String  @default("has successfully completed the course") @db.Text
+  body           String  @default("has successfully completed the course") @db.VarChar(1000)
   signatoryName  String  @default("")
   signatoryTitle String  @default("")
   signatureUrl   String? @db.Text
